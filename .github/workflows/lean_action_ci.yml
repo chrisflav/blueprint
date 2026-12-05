@@ -44,6 +44,7 @@ jobs:
       contents: write      # push the history back to `gh-pages`
       pages: write         # deploy to GitHub Pages
       id-token: write      # OIDC token the Pages deployment needs
+      actions: read        # see this run's artifacts before deploying them
 
     # Two deployments of the same site must not overlap, but a queued one
     # must not be cancelled either, or a snapshot would be lost.
@@ -123,12 +124,36 @@ jobs:
 
       - uses: actions/configure-pages@v5
 
+      # One artifact name per attempt.  A re-run uploads its own artifact
+      # beside the one a failed attempt left, and deploy-pages refuses a name
+      # that two artifacts of the run share ("Multiple artifacts named
+      # github-pages"), so a re-run of a failed deploy could never succeed.
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+          name: github-pages-${{ github.run_attempt }}
+
+      # deploy-pages looks the artifact up the moment the upload has finished,
+      # and the run's list of artifacts can lag behind the upload: after #123
+      # and after #124 it found none ("No artifacts named github-pages were
+      # found") a third of a second after the upload, and the deploy failed.
+      # So wait, a minute at most, until the list has it.
+      - name: Wait until the artifact is listed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: github-pages-${{ github.run_attempt }}
+        run: |
+          for i in $(seq 30); do
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$NAME" --jq '.total_count' 2>/dev/null || echo 0)
+            if [ "$n" = 1 ]; then echo "$NAME is listed (check $i)"; exit 0; fi
+            sleep 2
+          done
+          echo "::warning::$NAME is not listed after a minute; deploying anyway"
 
       - id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
 
       # The deployed artefact is not a branch, so the history has to be kept
       # somewhere that survives: `gh-pages`, under the same `data/` name the
