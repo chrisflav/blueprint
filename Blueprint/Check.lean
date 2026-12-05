@@ -104,9 +104,10 @@ private def scanLinks : Nat → List Char → Char → Array String → Array St
       | none => scanLinks fuel rest c acc
     else scanLinks fuel rest c acc
 
-/-- The `[slug]` references in a body, in order of appearance. -/
+/-- The `[slug]` references in a body, in order of appearance.  Fenced code is
+skipped: `[Ring R]` in a ```` ```lean ```` block is no link. -/
 def extractLinks (body : String) : Array String :=
-  let cs := body.toList
+  let cs := (proseOf body).toList
   scanLinks cs.length cs ' ' #[]
 
 /-- Scan a body for the addresses of links, `[text](<pre>address)`, that start
@@ -133,23 +134,26 @@ private def scanAddresses (pre : List Char) : Nat → List Char → Char → Arr
     else scanAddresses pre fuel rest c acc
 
 /-- The targets of the quiet links in a body: `[text](@slug)` in prose, in
-order of appearance, then `\href{@slug}{…}`, which links part of a formula.
-The website sets one as the words or the formula around it, followed only by
-a click with Ctrl held. -/
+order of appearance, then `\href{@slug}{…}`, which links part of a formula;
+fenced code skipped.  The website sets one as the words or the formula around
+it, followed only by a click with Ctrl held. -/
 def extractQuietLinks (body : String) : Array String :=
-  let cs := body.toList
-  let inMaths := ((body.splitOn "\\href{@").drop 1).map fun s =>
+  let prose := proseOf body
+  let cs := prose.toList
+  let inMaths := ((prose.splitOn "\\href{@").drop 1).map fun s =>
     String.ofList (s.toList.takeWhile (· != '}'))
   scanAddresses ['@'] cs.length cs ' ' #[] ++ inMaths.toArray
 
 /-- The addresses of the Stacks links in a body, the part after `stacks:`:
 `[text](stacks:00DV)` in prose, in order of appearance, then
-`\href{stacks:00DV}{…}`, which links part of a formula.  As written, for the
-checks to judge (`stacksTag?`).  The website sets one as the words or the
-formula around it, a click with Ctrl held showing the tag's statement. -/
+`\href{stacks:00DV}{…}`, which links part of a formula; fenced code skipped.
+As written, for the checks to judge (`stacksTag?`).  The website sets one as
+the words or the formula around it, a click with Ctrl held showing the tag's
+statement. -/
 def extractStacksLinks (body : String) : Array String :=
-  let cs := body.toList
-  let inMaths := ((body.splitOn "\\href{stacks:").drop 1).map fun s =>
+  let prose := proseOf body
+  let cs := prose.toList
+  let inMaths := ((prose.splitOn "\\href{stacks:").drop 1).map fun s =>
     String.ofList (s.toList.takeWhile (· != '}'))
   scanAddresses "stacks:".toList cs.length cs ' ' #[] ++ inMaths.toArray
 
