@@ -956,6 +956,14 @@
     "proved": 2,
     "byStatus":
     {"stated": 1, "proved_with_axioms": 1, "proved": 2, "absent": 2}},
+   "sha": "5735b4a58d1c2bf0acaa16757b9c0b5bb3362e0f",
+   "file": "data/5735b4a58d1c2bf0acaa16757b9c0b5bb3362e0f.json",
+   "date": "2026-12-05"},
+  {"summary":
+   {"total": 6,
+    "proved": 2,
+    "byStatus":
+    {"stated": 1, "proved_with_axioms": 1, "proved": 2, "absent": 2}},
    "sha": "8228f2e1359b453bf3ef350b7892c18b1f9cbffc",
    "file": "data/8228f2e1359b453bf3ef350b7892c18b1f9cbffc.json",
    "date": "2026-12-05"}]}
