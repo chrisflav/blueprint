@@ -68,8 +68,8 @@ Rewrites every reference to `old` in every source file: front matter strings
 (including `old` appearing as one `/` or `~` separated segment of a derived
 id), sugar values, and in bodies and `source` values `[old]` links, the
 ids of citations (`[old, Thm. 1]`, `[a, old]`: every leading id that names a
-reference) and `[text](@old)` quiet links.  A link's text, `[old](url)`,
-is prose and is left alone.  The file that declares the
+reference), and `[text](@old)` and `\href{@old}` quiet links.  A link's
+text, `[old](url)`, is prose and is left alone.  The file that declares the
 object gets `new` as its `id` and `old` appended to its `aliases`.  Files are
 never renamed or moved; if the id used to come from the file name, an
 explicit `id` key is inserted instead.
@@ -552,6 +552,46 @@ already, and an object of a kind a proof cannot attach to (a section, say)
 with a proof in its body.  The facts are `--facts`, else
 `<root>/lean-facts.json` when it is there; without them the command only
 splits.  `--dry-run` prints what it would do and writes nothing.
+
+### `blueprint stacks [--refresh]`
+
+Fetches the statements of the Stacks project tags the prose links to,
+`[text](stacks:00DV)` (see *Stacks links* below), into `stacks.json` next to
+`blueprint.toml`, for the website to show.  The website cannot ask the
+Stacks project itself: its API (`https://stacks.math.columbia.edu/data/tag/<tag>/content/statement`)
+does not let another site's pages read it.  So the statements are fetched
+once, here, with `curl`, and `build`, `site`, `serve` and `export` read the
+file when it is there, as they read `lean-facts.json`.  Commit it with the
+sources, and a build, CI's among them, needs no network.
+
+Only a tag missing from the file is fetched; `--refresh` fetches every one
+again, after the Stacks project has changed a statement.  The file is
+written with the tags linked to and no others, so a link taken out drops its
+statement.  Only a statement will do, the tag of a lemma, a proposition, a
+theorem, a definition, a remark, an example and so on.  The tag of an item of
+a statement's list, `00DW` in Nakayama's lemma `00DV`, stands for the whole
+statement, the website marking the item.  The API hands out the item alone,
+so the statement it is in is found in the Stacks project's sources on GitHub:
+the `tags` file names the item's label, the chapter's LaTeX the statement
+around it, whose statement must then hold the item.  A tag that is a
+chapter, a section, an item of a list in a proof or in a section's own
+text, or no tag at all, is reported and left out, and so is one that cannot
+be fetched (one fetched before keeps its old statement).  Either leaves the
+exit status `1`.
+
+```
+$ blueprint stacks
+00DV: lemma, https://stacks.math.columbia.edu/tag/00DV
+00DW: an item of lemma 00DV, https://stacks.math.columbia.edu/tag/00DW
+blueprint: Stacks project tag 01QM: a section, not a statement
+wrote ./stacks.json (2 statement(s): 2 fetched, 0 kept, 0 no longer linked to dropped)
+```
+
+The file is an object `tags` from tag to `{"kind": "lemma", "html": "<article …>"}`,
+the article as the Stacks project hands it out, its maths raw TeX, and for
+an item `"in": "00DV"`, the statement it is in, whose article it has; the
+snapshot carries the statements of the tags linked to as `stacks`
+(`snapshot-format.md`).
 
 ## `blueprint.toml`
 
@@ -1077,6 +1117,38 @@ when `slug` does not resolve (maths is skipped) and creates no edge.
 Every [compact Hausdorff space](@def-compact-hausdorff) is normal.
 ```
 
+Inside maths, `\href{@slug}{…}` links part of a formula the same way, so
+that the left-hand side of an equation, say, is linked without cutting the
+formula in two.  Under the pointer the part linked is underlined as a whole,
+below its sub- and superscripts; the PDF sets the formula alone.  `check`
+reports and `rename` rewrites this form too.
+
+```markdown
+$$\href{@def-norm}{\|x\|} = \sqrt{\langle x, x \rangle}$$
+```
+
+**Stacks links.**  `[text](stacks:00DV)` cites the statement of a Stacks
+project tag (https://stacks.math.columbia.edu/tag/00DV) in words of the
+prose.  The website sets them as a quiet link: the words around them,
+underlined only under the pointer, a plain click doing nothing.  A click
+with Ctrl held (⌘ on a Mac) shows the statement in a card beside them,
+"Lemma 10.20.1 (Nakayama's lemma)" with its maths set, and a link to the
+tag's page.  The card stays until Escape, a click elsewhere or a scroll.  A
+link to an item of a statement's list, `[…](stacks:00DW)`, shows the whole
+statement, "Lemma 10.20.1 (1)", with the item marked.
+Inside maths, `\href{stacks:00DV}{…}` links part of a formula the same way.
+The PDF sets the words, or the formula, alone.
+
+```markdown
+By [Nakayama's lemma](stacks:00DV), $M = 0$.
+```
+
+The statements come from `stacks.json`, which `blueprint stacks` fills.
+`check` reports a link whose address is no tag (four digits and letters,
+such as `00DV`) as `bad-link`, and one to a tag whose statement the
+file lacks as `stacks-unfetched`.  Maths and fenced code are skipped.  A
+Stacks link creates no edge.
+
 **Code.**  A fenced block is code, shown as written.  The info string after
 the opening fence names its language:
 
@@ -1089,16 +1161,17 @@ In Lean:
 ```
 ````
 
-Nothing inside is read as prose: no maths, no macros, no `[slug]` links or
-citations, so `check` reports no `bad-link` there and `rename` leaves it
-alone.  A fence is three or more backticks or tildes, indented at most three
-spaces, and closes on a line of at least as many of the same character with
-nothing after them; one left open runs to the end of the body.  The website
-highlights `lean` (or `lean4`) code: keywords, comments, strings, numbers,
-attributes, `sorry` and Unicode symbols, each in a colour of its own in light
-and dark mode.  Code in any other language, or with none, is plain monospace.
-The PDF sets every block verbatim.  The snapshot keeps the body as it is, so
-a block is in `blueprint.json` as the Markdown that wrote it.
+Nothing inside is read as prose: no maths, no macros, no `[slug]`, quiet or
+Stacks links, no citations, so `check` reports no `bad-link` there and
+`rename` leaves it alone.  A fence is three or more backticks or tildes,
+indented at most three spaces, and closes on a line of at least as many of
+the same character with nothing after them; one left open runs to the end of
+the body.  The website highlights `lean` (or `lean4`) code: keywords,
+comments, strings, numbers, attributes, `sorry` and Unicode symbols, each in
+a colour of its own in light and dark mode.  Code in any other language, or
+with none, is plain monospace.  The PDF sets every block verbatim.  The
+snapshot keeps the body as it is, so a block is in `blueprint.json` as the
+Markdown that wrote it.
 
 **References.**  Each entry of the bibliography is an object of kind
 `reference`, with the fields BibTeX gives it: `author` and `editor` (a list
